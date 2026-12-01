@@ -1,0 +1,441 @@
+---
+title: "Assignment 6 Text Mining"
+format:
+  html:
+    embed-resources: true
+editor: visual
+---
+
+# Exploring Joyful Language in Jane Austen's *Emma* Using Tidytext
+
+1.  **Introduction**
+
+    1.  This project explores positive language in Jane Austen's *Emma* using R and the `tidytext` package. I use three sentiment lexicons (NRC, AFINN, and Bing) to identify positive and joyful words throughout the novel.
+
+    2.  Using word frequency tables, bar charts, and word clouds, I examine which positive words appear most often and compare the results across the three lexicons.
+
+2.  **Loading Packages and Preparing the Data**
+
+    ```         
+    > library(tidyverse)
+    > library(janeaustenr)
+    > library(tidytext)
+    > tidy_books <- austen_books() %>%
+         group_by(book) %>%
+         mutate(
+             linenumber = row_number(),
+             chapter = cumsum(
+                 str_detect(
+                     text,
+                     regex("^chapter [\\divxlc]", ignore_case = TRUE)
+                 )
+             )
+         ) %>%
+         ungroup()
+    > head(tidy_books)
+      text                    book                linenumber chapter
+      <chr>                   <fct>                    <int>   <int>
+    1 "SENSE AND SENSIBILITY" Sense & Sensibility          1       0
+    2 ""                      Sense & Sensibility          2       0
+    3 "by Jane Austen"        Sense & Sensibility          3       0
+    4 ""                      Sense & Sensibility          4       0
+    5 "(1811)"                Sense & Sensibility          5       0
+    6 ""                      Sense & Sensibility          6       0
+
+    > unique(tidy_books$book)
+    [1] Sense & Sensibility Pride & Prejudice   Mansfield Park      Emma               
+    [5] Northanger Abbey    Persuasion         
+    6 Levels: Sense & Sensibility Pride & Prejudice Mansfield Park ... Persuasion
+    > emma_words <- tidy_books %>%
+         filter(book == "Emma") %>%
+         unnest_tokens(word, text)
+
+    > head(emma_words)
+      book  linenumber chapter word  
+      <fct>      <int>   <int> <chr> 
+    1 Emma           1       0 emma  
+    2 Emma           3       0 by    
+    3 Emma           3       0 jane  
+    4 Emma           3       0 austen
+    5 Emma           8       0 volume
+    6 Emma           8       0 i     
+
+    > nrow(emma_words)
+    [1] 160996
+    ```
+
+3.  **Tokenizing the Text**
+
+    ```         
+    emma_words <- tidy_books %>%
+      filter(book == "Emma") %>%
+      unnest_tokens(word, text)
+
+    head(emma_words)
+    ```
+
+4.  **NRC Sentiment Analysis**
+
+    ```         
+    > install.packages("textdata")
+    trying URL 'https://cran.rstudio.com/bin/macosx/big-sur-arm64/contrib/4.5/textdata_0.4.5.tgz'
+    Content type 'application/x-gzip' length 502860 bytes (491 KB)
+    ==================================================
+    downloaded 491 KB
+
+
+    The downloaded binary packages are in
+    	/var/folders/0q/g94vz7qj52s1k_4dxdx0k8r80000gn/T//RtmphbCn9L/downloaded_packages
+    > nrc_joy <- get_sentiments("nrc") %>%
+    +     filter(sentiment == "joy")
+    Do you want to download:
+     Name: NRC Word-Emotion Association Lexicon 
+     URL: http://saifmohammad.com/WebPages/lexicons.html 
+     License: License required for commercial use. Please contact Saif M. Mohammad (saif.mohammad@nrc-cnrc.gc.ca). 
+     Size: 22.8 MB (cleaned 424 KB) 
+     Download mechanism: http 
+     Citation info:
+
+    This dataset was published in Saif M. Mohammad and Peter Turney. (2013), ``Crowdsourcing a Word-Emotion Association Lexicon.'' Computational Intelligence, 29(3): 436-465.
+
+    article{mohammad13,
+    author = {Mohammad, Saif M. and Turney, Peter D.},
+    title = {Crowdsourcing a Word-Emotion Association Lexicon},
+    journal = {Computational Intelligence},
+    volume = {29},
+    number = {3},
+    pages = {436-465},
+    doi = {10.1111/j.1467-8640.2012.00460.x},
+    url = {https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1467-8640.2012.00460.x},
+    eprint = {https://onlinelibrary.wiley.com/doi/pdf/10.1111/j.1467-8640.2012.00460.x},
+    year = {2013}
+    }
+    If you use this lexicon, then please cite it. 
+
+    1: Yes
+    2: No
+
+    Selection: yes
+    Enter an item from the menu, or 0 to exit
+    Selection: 1
+    trying URL 'http://saifmohammad.com/WebDocs/Lexicons/NRC-Emotion-Lexicon.zip'
+    Content type 'application/zip' length 25878449 bytes (24.7 MB)
+    ==================================================
+    downloaded 24.7 MB
+
+                                                      
+    > emma_nrc <- emma_words %>%
+         inner_join(nrc_joy, by = "word")
+
+    > nrc_frequency <- emma_nrc %>%
+         count(word, sort = TRUE) %>%
+         filter(n > 50)
+
+    > nrc_frequency
+       word          n
+       <chr>     <int>
+     1 good        359
+     2 friend      166
+     3 hope        143
+     4 happy       125
+     5 love        117
+     6 deal         92
+     7 found        92
+     8 present      89
+     9 kind         82
+    10 happiness    76
+    11 pretty       68
+    12 true         66
+    13 comfort      65
+    14 spirits      64
+    15 marry        63
+    16 mother       57
+    17 feeling      56
+    18 satisfied    52
+
+    > ggplot(nrc_frequency, aes(x = reorder(word, n), y = n)) +
+         geom_col(fill = "steelblue") +
+         coord_flip() +
+         labs(
+             title = "Most Frequent Joy-Associated Words in Emma",
+             x = "Word",
+             y = "Frequency"
+         ) +
+         theme_minimal()
+    > install.packages("wordcloud")
+    trying URL 'https://cran.rstudio.com/bin/macosx/big-sur-arm64/contrib/4.5/wordcloud_2.6.tgz'
+    Content type 'application/x-gzip' length 275012 bytes (268 KB)
+    ==================================================
+    downloaded 268 KB
+
+
+    The downloaded binary packages are in
+    	/var/folders/0q/g94vz7qj52s1k_4dxdx0k8r80000gn/T//RtmphbCn9L/downloaded_packages
+    > library(wordcloud)
+    Loading required package: RColorBrewer
+
+    > set.seed(123)
+
+    > wordcloud(
+         words = nrc_frequency$word,
+         freq = nrc_frequency$n,
+         max.words = 100,
+         random.order = FALSE,
+         colors = RColorBrewer::brewer.pal(8, "Dark2")
+     )
+    Warning messages:
+    1: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      happy could not be fit on page. It will not be plotted.
+    2: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      present could not be fit on page. It will not be plotted.
+    3: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      happiness could not be fit on page. It will not be plotted.
+    4: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      pretty could not be fit on page. It will not be plotted.
+    5: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      comfort could not be fit on page. It will not be plotted.
+    6: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      spirits could not be fit on page. It will not be plotted.
+    7: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      marry could not be fit on page. It will not be plotted.
+    8: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      mother could not be fit on page. It will not be plotted.
+    9: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      feeling could not be fit on page. It will not be plotted.
+    10: In wordcloud(words = nrc_frequency$word, freq = nrc_frequency$n,  :
+      satisfied could not be fit on page. It will not be plotted.
+
+    > #| fig-width: 10
+    > #| fig-height: 7
+
+    > set.seed(123)
+
+    > wordcloud(
+         words = nrc_frequency$word,
+         freq = nrc_frequency$n,
+         max.words = 100,
+         random.order = FALSE,
+         scale = c(3, 0.5),
+         colors = RColorBrewer::brewer.pal(8, "Dark2")
+     )
+    ```
+
+    - Bar chart
+
+    - ![](images/clipboard-2038467495.png)
+
+    - Word cloud
+
+    - ![](images/clipboard-3436018268.png)
+
+5.  **AFINN Sentiment Analysis**
+
+    ```         
+    > afinn_positive <- get_sentiments("afinn") %>%
+         filter(value >= 1)
+    Do you want to download:
+     Name: AFINN-111 
+     URL: http://www2.imm.dtu.dk/pubdb/views/publication_details.php?id=6010 
+     License: Open Database License (ODbL) v1.0 
+     Size: 78 KB (cleaned 59 KB) 
+     Download mechanism: https 
+
+    1: Yes
+    2: No
+
+    Selection: 
+    Enter an item from the menu, or 0 to exit
+    Selection: # Join positive AFINN words with Emma
+    Enter an item from the menu, or 0 to exit
+    Selection: emma_afinn <- emma_words %>%
+    Enter an item from the menu, or 0 to exit
+    Selection:     inner_join(afinn_positive, by = "word")
+    Enter an item from the menu, or 0 to exit
+    Selection: 
+    Enter an item from the menu, or 0 to exit
+    Selection: # Count word frequency
+    Enter an item from the menu, or 0 to exit
+    Selection: afinn_frequency <- emma_afinn %>%
+    Enter an item from the menu, or 0 to exit
+    Selection:     count(word, sort = TRUE) %>%
+    Enter an item from the menu, or 0 to exit
+    Selection:     filter(n > 50)
+    Enter an item from the menu, or 0 to exit
+    Selection: 
+    Enter an item from the menu, or 0 to exit
+    Selection: # Display results
+    Enter an item from the menu, or 0 to exit
+    Selection: afinn_frequency
+    Enter an item from the menu, or 0 to exit
+    Selection: 1
+    trying URL 'http://www2.imm.dtu.dk/pubdb/views/edoc_download.php/6010/zip/imm6010.zip'
+    Content type 'application/zip' length 16227 bytes (15 KB)
+    ==================================================
+    downloaded 15 KB
+
+    > afinn_positive <- get_sentiments("afinn") %>%
+         filter(value >= 1)
+
+    > emma_afinn <- emma_words %>%
+         inner_join(afinn_positive, by = "word")
+     
+    > afinn_frequency <- emma_afinn %>%
+         count(word, sort = TRUE) %>%
+         filter(n > 50)
+
+    > afinn_frequency
+       word       n
+       <chr>  <int>
+     1 good     359
+     2 great    264
+     3 dear     241
+     4 like     200
+     5 better   173
+     6 hope     143
+     7 wish     135
+     8 happy    125
+     9 yes      125
+    10 love     117
+    # ℹ 14 more rows
+    # ℹ Use `print(n = ...)` to see more rows
+
+    > ggplot(afinn_frequency, aes(x = reorder(word, n), y = n)) +
+         geom_col(fill = "coral") +
+         coord_flip() +
+         labs(
+             title = "Most Frequent Positive Words in Emma (AFINN)",
+             x = "Word",
+             y = "Frequency"
+         ) +
+         theme_minimal()
+         
+    > #| fig-width: 10
+    > #| fig-height: 8
+     
+    > set.seed(123)
+     
+    > wordcloud(
+         words = afinn_frequency$word,
+         freq = afinn_frequency$n,
+         max.words = 100,
+         random.order = FALSE,
+         scale = c(2, 0.4),
+         rot.per = 0,
+         colors = RColorBrewer::brewer.pal(8, "Dark2")
+     )
+    ```
+
+    - Frequency table
+
+    - ![](images/clipboard-1014592931.png)
+
+    - Bar chart
+
+    - Word cloud
+
+    - ![](images/clipboard-644427031.png)
+
+6.  **Bing Sentiment Analysis**
+
+    ```         
+    > bing_positive <- get_sentiments("bing") %>%
+         filter(sentiment == "positive")
+
+    > emma_bing <- emma_words %>%
+         inner_join(bing_positive, by = "word")
+    > bing_frequency
+    > bing_frequency <- emma_bing %>%
+         count(word, sort = TRUE) %>%
+         filter(n > 50)
+     
+    > afinn_frequency
+       word       n
+       <chr>  <int>
+     1 good     359
+     2 great    264
+     3 dear     241
+     4 like     200
+     5 better   173
+     6 hope     143
+     7 wish     135
+     8 happy    125
+     9 yes      125
+    10 love     117
+    # ℹ 14 more rows
+    # ℹ Use `print(n = ...)` to see more rows
+
+
+    > bing_positive <- get_sentiments("bing") %>%
+         filter(sentiment == "positive")
+         
+
+    > emma_bing <- emma_words %>%
+         inner_join(bing_positive, by = "word")
+
+    > bing_frequency <- emma_bing %>%
+         count(word, sort = TRUE) %>%
+         filter(n > 50)
+
+    > bing_frequency
+       word          n
+       <chr>     <int>
+     1 well        401
+     2 good        359
+     3 great       264
+     4 like        200
+     5 better      173
+     6 enough      129
+     7 happy       125
+     8 love        117
+     9 pleasure    115
+    10 right        92
+    11 best         85
+    12 happiness    76
+    13 pretty       68
+    14 perfectly    67
+    15 ready        66
+    16 comfort      65
+    17 assure       59
+    18 superior     59
+    19 satisfied    52
+    ggplot(bing_frequency, aes(x = reorder(word, n), y = n)) +
+      geom_col(fill = "seagreen3") +
+      coord_flip() +
+      labs(
+        title = "Most Frequent Positive Words in Emma (Bing)",
+        x = "Word",
+        y = "Frequency"
+      ) +
+      theme_minimal()
+      
+    > #| fig-width: 10
+    > #| fig-height: 8
+
+    > set.seed(123)
+
+    > wordcloud(
+         words = bing_frequency$word,
+         freq = bing_frequency$n,
+         max.words = 100,
+         random.order = FALSE,
+         scale = c(2, 0.4),
+         rot.per = 0,
+         colors = RColorBrewer::brewer.pal(8, "Dark2")
+     )
+    ```
+
+    - Frequency table
+
+    - Bar chart
+
+    - ![](images/clipboard-1026187812.png)
+
+    - Word cloud
+
+    - ![](images/clipboard-3020412561.png){width="2649"}
+
+## Conclusion
+
+The analysis found several frequently used positive words throughout *Emma*. NRC identified 18 joy-related words, AFINN identified 24 positive words, and Bing identified 19.
+
+Words such as "good," "happy," and "love" appeared across multiple lexicons. The charts and word clouds helped show which words appeared most often. Overall, this project demonstrates how text mining can help explore positive language in literature.
