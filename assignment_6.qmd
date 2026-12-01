@@ -1,5 +1,6 @@
 ---
 title: "Assignment 6 Text Mining"
+subtitle: "Exploring Language in Jane Austen's Emma"
 format:
   html:
     embed-resources: true
